@@ -1,0 +1,193 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE policyconfig PUBLIC "-//freedesktop//DTD PolicyKit Policy Configuration 1.0//EN"
+ "http://www.freedesktop.org/standards/PolicyKit/1/policyconfig.dtd">
+<policyconfig>
+  <vendor>Biometric Manager</vendor>
+  <action id="io.github.biometric_manager.install-face">
+    <description>Install FaceLock from its signed upstream repository</description>
+    <message>Administrator authentication is required to install FaceLock from its signed upstream repository.</message>
+    <defaults>
+      <allow_any>no</allow_any>
+      <allow_inactive>no</allow_inactive>
+      <allow_active>auth_admin</allow_active>
+    </defaults>
+    <annotate key="org.freedesktop.policykit.exec.path">/usr/libexec/biometric-manager-helper</annotate>
+    <annotate key="org.freedesktop.policykit.exec.argv1">install-face</annotate>
+  </action>
+  <action id="io.github.biometric_manager.install-fingerprint">
+    <description>Install fingerprint authentication packages</description>
+    <message>Administrator authentication is required to install fingerprint authentication packages.</message>
+    <defaults>
+      <allow_any>no</allow_any>
+      <allow_inactive>no</allow_inactive>
+      <allow_active>auth_admin</allow_active>
+    </defaults>
+    <annotate key="org.freedesktop.policykit.exec.path">/usr/libexec/biometric-manager-helper</annotate>
+    <annotate key="org.freedesktop.policykit.exec.argv1">install-fingerprint</annotate>
+  </action>
+  <action id="io.github.biometric_manager.configure-face">
+    <description>Configure FaceLock models, TPM encryption, and daemon</description>
+    <message>Administrator authentication is required to configure FaceLock models, TPM encryption, and daemon.</message>
+    <defaults>
+      <allow_any>no</allow_any>
+      <allow_inactive>no</allow_inactive>
+      <allow_active>auth_admin</allow_active>
+    </defaults>
+    <annotate key="org.freedesktop.policykit.exec.path">/usr/libexec/biometric-manager-helper</annotate>
+    <annotate key="org.freedesktop.policykit.exec.argv1">configure-face</annotate>
+  </action>
+  <action id="io.github.biometric_manager.diagnose-tpm">
+    <description>Diagnose FaceLock TPM device permissions</description>
+    <message>Administrator authentication is required to diagnose FaceLock TPM device permissions.</message>
+    <defaults>
+      <allow_any>no</allow_any>
+      <allow_inactive>no</allow_inactive>
+      <allow_active>auth_admin</allow_active>
+    </defaults>
+    <annotate key="org.freedesktop.policykit.exec.path">/usr/libexec/biometric-manager-helper</annotate>
+    <annotate key="org.freedesktop.policykit.exec.argv1">diagnose-tpm</annotate>
+  </action>
+  <action id="io.github.biometric_manager.fix-tpm">
+    <description>Apply the FaceLock TPM supplementary group override</description>
+    <message>Administrator authentication is required to apply the FaceLock TPM supplementary group override.</message>
+    <defaults>
+      <allow_any>no</allow_any>
+      <allow_inactive>no</allow_inactive>
+      <allow_active>auth_admin</allow_active>
+    </defaults>
+    <annotate key="org.freedesktop.policykit.exec.path">/usr/libexec/biometric-manager-helper</annotate>
+    <annotate key="org.freedesktop.policykit.exec.argv1">fix-tpm</annotate>
+  </action>
+  <action id="io.github.biometric_manager.face-list">
+    <description>Read your FaceLock profiles</description>
+    <message>Administrator authentication is required. Read your FaceLock profiles.</message>
+    <defaults>
+      <allow_any>no</allow_any>
+      <allow_inactive>no</allow_inactive>
+      <allow_active>auth_admin</allow_active>
+    </defaults>
+    <annotate key="org.freedesktop.policykit.exec.path">/usr/libexec/biometric-manager-helper</annotate>
+    <annotate key="org.freedesktop.policykit.exec.argv1">face-list</annotate>
+  </action>
+  <action id="io.github.biometric_manager.face-enroll">
+    <description>Enroll a FaceLock profile</description>
+    <message>Administrator authentication is required. Enroll a FaceLock profile.</message>
+    <defaults>
+      <allow_any>no</allow_any>
+      <allow_inactive>no</allow_inactive>
+      <allow_active>auth_admin</allow_active>
+    </defaults>
+    <annotate key="org.freedesktop.policykit.exec.path">/usr/libexec/biometric-manager-helper</annotate>
+    <annotate key="org.freedesktop.policykit.exec.argv1">face-enroll</annotate>
+  </action>
+  <action id="io.github.biometric_manager.face-delete">
+    <description>Delete a FaceLock profile</description>
+    <message>Administrator authentication is required. Delete a FaceLock profile.</message>
+    <defaults>
+      <allow_any>no</allow_any>
+      <allow_inactive>no</allow_inactive>
+      <allow_active>auth_admin</allow_active>
+    </defaults>
+    <annotate key="org.freedesktop.policykit.exec.path">/usr/libexec/biometric-manager-helper</annotate>
+    <annotate key="org.freedesktop.policykit.exec.argv1">face-delete</annotate>
+  </action>
+  <action id="io.github.biometric_manager.face-clear">
+    <description>Delete all your FaceLock profiles</description>
+    <message>Administrator authentication is required. Delete all your FaceLock profiles.</message>
+    <defaults>
+      <allow_any>no</allow_any>
+      <allow_inactive>no</allow_inactive>
+      <allow_active>auth_admin</allow_active>
+    </defaults>
+    <annotate key="org.freedesktop.policykit.exec.path">/usr/libexec/biometric-manager-helper</annotate>
+    <annotate key="org.freedesktop.policykit.exec.argv1">face-clear</annotate>
+  </action>
+  <action id="io.github.biometric_manager.face-test">
+    <description>Test FaceLock recognition</description>
+    <message>Administrator authentication is required. Test FaceLock recognition.</message>
+    <defaults>
+      <allow_any>no</allow_any>
+      <allow_inactive>no</allow_inactive>
+      <allow_active>auth_admin</allow_active>
+    </defaults>
+    <annotate key="org.freedesktop.policykit.exec.path">/usr/libexec/biometric-manager-helper</annotate>
+    <annotate key="org.freedesktop.policykit.exec.argv1">face-test</annotate>
+  </action>
+  <action id="io.github.biometric_manager.face-pam">
+    <description>Change FaceLock authentication integrations</description>
+    <message>Administrator authentication is required. Change FaceLock authentication integrations.</message>
+    <defaults>
+      <allow_any>no</allow_any>
+      <allow_inactive>no</allow_inactive>
+      <allow_active>auth_admin</allow_active>
+    </defaults>
+    <annotate key="org.freedesktop.policykit.exec.path">/usr/libexec/biometric-manager-helper</annotate>
+    <annotate key="org.freedesktop.policykit.exec.argv1">face-pam</annotate>
+  </action>
+  <action id="io.github.biometric_manager.face-daemon">
+    <description>Manage the FaceLock daemon</description>
+    <message>Administrator authentication is required. Manage the FaceLock daemon.</message>
+    <defaults>
+      <allow_any>no</allow_any>
+      <allow_inactive>no</allow_inactive>
+      <allow_active>auth_admin</allow_active>
+    </defaults>
+    <annotate key="org.freedesktop.policykit.exec.path">/usr/libexec/biometric-manager-helper</annotate>
+    <annotate key="org.freedesktop.policykit.exec.argv1">face-daemon</annotate>
+  </action>
+  <action id="io.github.biometric_manager.install-broadcom">
+    <description>Install the reviewed Broadcom fingerprint driver</description>
+    <message>Administrator authorization is required. Install the reviewed Broadcom fingerprint driver.</message>
+    <defaults>
+      <allow_any>no</allow_any>
+      <allow_inactive>no</allow_inactive>
+      <allow_active>auth_admin</allow_active>
+    </defaults>
+    <annotate key="org.freedesktop.policykit.exec.path">/usr/libexec/biometric-manager-helper</annotate>
+    <annotate key="org.freedesktop.policykit.exec.argv1">install-broadcom</annotate>
+  </action>
+  <action id="io.github.biometric_manager.face-settings">
+    <description>Change FaceLock settings</description>
+    <message>Administrator authentication is required. Change FaceLock settings.</message>
+    <defaults>
+      <allow_any>no</allow_any>
+      <allow_inactive>no</allow_inactive>
+      <allow_active>auth_admin</allow_active>
+    </defaults>
+    <annotate key="org.freedesktop.policykit.exec.path">/usr/libexec/biometric-manager-helper</annotate>
+    <annotate key="org.freedesktop.policykit.exec.argv1">face-settings</annotate>
+  </action>
+  <action id="io.github.biometric_manager.remove-face">
+    <description>Remove the FaceLock package and keep its data</description>
+    <message>Administrator authentication is required. Remove FaceLock and keep its data.</message>
+    <defaults>
+      <allow_any>no</allow_any>
+      <allow_inactive>no</allow_inactive>
+      <allow_active>auth_admin</allow_active>
+    </defaults>
+    <annotate key="org.freedesktop.policykit.exec.path">/usr/libexec/biometric-manager-helper</annotate>
+    <annotate key="org.freedesktop.policykit.exec.argv1">remove-face</annotate>
+  </action>
+  <action id="io.github.biometric_manager.remove-fingerprint">
+    <description>Remove fingerprint packages and keep enrollments</description>
+    <message>Administrator authentication is required. Remove fingerprint support and keep enrollments.</message>
+    <defaults>
+      <allow_any>no</allow_any>
+      <allow_inactive>no</allow_inactive>
+      <allow_active>auth_admin</allow_active>
+    </defaults>
+    <annotate key="org.freedesktop.policykit.exec.path">/usr/libexec/biometric-manager-helper</annotate>
+    <annotate key="org.freedesktop.policykit.exec.argv1">remove-fingerprint</annotate>
+  </action>
+  <action id="io.github.biometric_manager.fingerprint-pam">
+    <description>Change Ubuntu’s shared fingerprint authentication profile</description>
+    <message>Administrator authorization is required. Change Ubuntu’s shared fingerprint authentication profile.</message>
+    <defaults>
+      <allow_any>no</allow_any>
+      <allow_inactive>no</allow_inactive>
+      <allow_active>auth_admin</allow_active>
+    </defaults>
+    <annotate key="org.freedesktop.policykit.exec.path">/usr/libexec/biometric-manager-helper</annotate>
+    <annotate key="org.freedesktop.policykit.exec.argv1">fingerprint-pam</annotate>
+  </action>
+</policyconfig>

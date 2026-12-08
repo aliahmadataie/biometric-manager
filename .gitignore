@@ -1,0 +1,38 @@
+# Python and packaging output
+__pycache__/
+*.py[cod]
+/dist/
+/debian/.debhelper/
+/debian/biometric-manager/
+/debian/debhelper-build-stamp
+/debian/files
+/debian/*.substvars
+/debian/*.debhelper.log
+*.deb
+*.buildinfo
+*.changes
+# Local state, logs, reports and secrets
+*.log
+biometric-manager-report*.txt
+setup.json
+*.db
+*.sqlite*
+*.key
+*.sealed
+*.gpg
+.env
+.env.*
+*.pem
+# Face model weights have restrictive licenses and must never be committed
+*.onnx
+# Editors and agent settings
+.vscode/
+.idea/
+.claude/
+.codex/
+CLAUDE.md
+CLAUDE.local.md
+AGENTS.md
+prompts/
+*.swp
+*~

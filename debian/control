@@ -1,0 +1,14 @@
+Source: biometric-manager
+Section: admin
+Priority: optional
+Maintainer: Ali Ahmad Ataie <hello@ataie.dev>
+Build-Depends: debhelper-compat (= 13), dh-python, python3, python3-gi, gir1.2-gtk-4.0, gir1.2-adw-1 (>= 1.6)
+Standards-Version: 4.7.3
+Rules-Requires-Root: no
+
+Package: biometric-manager
+Architecture: all
+Depends: ${misc:Depends}, ${python3:Depends}, python3-gi, gir1.2-gtk-4.0, gir1.2-adw-1 (>= 1.6), systemd, apt, python3-apt, pkexec, polkitd, curl, ca-certificates, gpg
+Description: Desktop setup and diagnostics for Linux biometric authentication
+ Native GTK application for hardware compatibility, graphical engine setup,
+ and read-only diagnostics for FaceLock, fprintd, and PAM.

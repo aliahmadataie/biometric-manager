@@ -1,0 +1,5 @@
+#!/usr/bin/python3
+
+from biometric_manager.__main__ import main
+
+raise SystemExit(main())

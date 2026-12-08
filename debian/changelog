@@ -1,0 +1,71 @@
+biometric-manager (1.0.0~rc4) UNRELEASED; urgency=medium
+
+  * First public beta.
+  * Disable automatic face model download: the weights' terms do not clearly
+    permit it. Files added by the user are still verified.
+  * Set the maintainer and security contact.
+
+ -- Ali Ahmad Ataie <hello@ataie.dev>  Tue, 08 Dec 2026 10:28:40 +0430
+
+biometric-manager (1.0.0~rc3) UNRELEASED; urgency=high
+
+  * Place the FaceLock rule after mandatory checks, so a face match no longer
+    skips the root and nologin restrictions of the GNOME login screen.
+  * Detect the unsafe layout and offer an authorized repair with a backup.
+  * Block activation when a face match would skip unrecognized rules.
+
+ -- Ali Ahmad Ataie <hello@ataie.dev>  Tue, 08 Dec 2026 09:42:38 +0430
+
+biometric-manager (1.0.0~rc2) UNRELEASED; urgency=medium
+
+  * Show summary cards on the overview and add sidebar icons.
+  * Manage face, fingerprint and authentication directly on their pages.
+  * Report an idle, D-Bus activated fprintd as on demand, not as a fault.
+  * Keep the last explicit reader check separate from live status.
+  * Move technical details to expandable rows and Diagnostics.
+  * Add a manual page and remove the dependency on essential dpkg.
+  * Report a locked login keyring and warn before enabling biometric sign-in.
+
+ -- Ali Ahmad Ataie <hello@ataie.dev>  Mon, 07 Dec 2026 14:03:00 +0430
+
+biometric-manager (1.0.0~rc1) UNRELEASED; urgency=medium
+
+  * Make the helper lock root-only so other users cannot block operations.
+  * Roll back FaceLock PAM edits when a command times out.
+  * Detect daemon errors during a systemd restart loop.
+  * Enable the daemon after reinstalling when the TPM repair override is
+    present.
+  * Fix enabling the shared fingerprint profile on stock Ubuntu, which adds
+    try_first_pass to the password rule.
+  * Flush protected checkpoints to disk before replacing them.
+  * Add an application icon, AppStream metadata, CI and release documentation.
+
+ -- Ali Ahmad Ataie <hello@ataie.dev>  Mon, 07 Dec 2026 13:09:23 +0430
+
+biometric-manager (0.5.0) UNRELEASED; urgency=medium
+
+  * Add validated FaceLock settings with transactional saving and rollback.
+  * Add system health, troubleshooting, maintenance and log views.
+  * Add engine removal that keeps enrolled data and rejects extra removals.
+  * Add sanitized diagnostic export, status icons, About dialog and shortcuts.
+  * Reinstall FaceLock over retained, compatible data without rerunning setup.
+  * Show update availability separately from eligibility, and removal blockers
+    before authorization.
+  * Move the management buttons into their pages so narrow windows fit.
+  * Add scripts/build-deb.sh.
+
+ -- Ali Ahmad Ataie <hello@ataie.dev>  Mon, 07 Dec 2026 18:00:00 +0430
+
+biometric-manager (0.4.3) UNRELEASED; urgency=medium
+
+  * Serialize desktop PAM changes and report authorization and helper
+    outcomes separately.
+  * Start only one face or fingerprint operation for repeated callbacks.
+
+ -- Ali Ahmad Ataie <hello@ataie.dev>  Mon, 07 Dec 2026 12:00:00 +0430
+
+biometric-manager (0.4.2) UNRELEASED; urgency=medium
+
+  * Preserve absolute local archives through the final APT transaction.
+
+ -- Ali Ahmad Ataie <hello@ataie.dev>  Sun, 06 Dec 2026 12:00:00 +0430

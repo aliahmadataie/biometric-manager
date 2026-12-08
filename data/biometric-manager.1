@@ -1,0 +1,26 @@
+.TH BIOMETRIC-MANAGER 1 "2026-12-07" "1.0.0~rc4" "User Commands"
+.SH NAME
+biometric\-manager \- set up and diagnose face and fingerprint authentication
+.SH SYNOPSIS
+.B biometric\-manager
+.SH DESCRIPTION
+A graphical application for FaceLock and fprintd on a GNOME desktop.
+Run it as a normal user, never as root. Changes to the system are made by a
+separate helper after Polkit authorization.
+.SH KEYS
+.TP
+.B Alt+1 ... Alt+6
+Switch pages.
+.TP
+.B Ctrl+R
+Refresh status.
+.TP
+.B F1
+About.
+.TP
+.B Ctrl+Q
+Close.
+.SH FILES
+.TP
+.I ~/.local/state/biometric\-manager/
+Setup checkpoint and the last explicit fingerprint reader check.

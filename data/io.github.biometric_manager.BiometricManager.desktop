@@ -1,0 +1,10 @@
+[Desktop Entry]
+Type=Application
+Name=Biometric Manager
+Comment=Inspect Linux biometric authentication and hardware
+Exec=biometric-manager
+Icon=io.github.biometric_manager.BiometricManager
+Terminal=false
+Categories=Settings;Security;
+Keywords=FaceLock;fprintd;fingerprint;authentication;PAM;TPM;
+StartupNotify=true

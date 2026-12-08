@@ -1,0 +1,33 @@
+name: CI
+on:
+  push:
+  pull_request:
+permissions:
+  contents: read
+jobs:
+  test-and-package:
+    runs-on: ubuntu-latest
+    container: ubuntu:26.04
+    steps:
+      - name: Install build and test dependencies
+        run: |
+          apt-get update
+          DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends \
+            git ca-certificates build-essential dpkg-dev debhelper dh-python python3 python3-gi python3-apt \
+            gir1.2-gtk-4.0 gir1.2-adw-1 desktop-file-utils appstream lintian
+      - uses: actions/checkout@v4
+      - name: Run tests
+        run: /usr/bin/python3 -m unittest discover -s tests -v
+      - name: Validate metadata
+        run: |
+          desktop-file-validate data/*.desktop
+          appstreamcli validate --no-net data/*.metainfo.xml
+      - name: Build package
+        run: scripts/build-deb.sh
+      - name: Test the packaged modules
+        run: scripts/test-package.sh
+      - uses: actions/upload-artifact@v4
+        with:
+          name: biometric-manager-deb
+          path: dist/*.deb
+          if-no-files-found: error

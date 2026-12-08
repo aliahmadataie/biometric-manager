@@ -1,0 +1,36 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<component type="desktop-application">
+  <id>io.github.biometric_manager.BiometricManager</id>
+  <metadata_license>CC0-1.0</metadata_license>
+  <project_license>GPL-3.0-only</project_license>
+  <name>Biometric Manager</name>
+  <summary>Set up and check face and fingerprint authentication</summary>
+  <developer id="io.github.biometric_manager">
+    <name>Ali Ahmad Ataie</name>
+  </developer>
+  <url type="homepage">https://ataie.dev</url>
+  <update_contact>hello@ataie.dev</update_contact>
+  <description>
+    <p>Set up, manage and troubleshoot FaceLock face recognition and fprintd fingerprint
+    authentication on Ubuntu 26.04. Password authentication stays available. No telemetry.</p>
+  </description>
+  <launchable type="desktop-id">io.github.biometric_manager.BiometricManager.desktop</launchable>
+  <provides>
+    <binary>biometric-manager</binary>
+  </provides>
+  <content_rating type="oars-1.1"/>
+  <releases>
+    <release version="1.0.0~rc4" date="2026-12-08" type="development">
+      <description><p>First public beta.</p></description>
+    </release>
+    <release version="1.0.0~rc3" date="2026-12-08" type="development">
+      <description><p>Keeps mandatory sign-in checks ahead of face recognition.</p></description>
+    </release>
+    <release version="1.0.0~rc2" date="2026-12-07" type="development">
+      <description><p>Redesigned overview and in-page management.</p></description>
+    </release>
+    <release version="1.0.0~rc1" date="2026-12-07" type="development">
+      <description><p>First release candidate.</p></description>
+    </release>
+  </releases>
+</component>

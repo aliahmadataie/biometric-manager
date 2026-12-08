@@ -1,0 +1,7 @@
+data/biometric-manager usr/bin/
+data/*.desktop usr/share/applications/
+biometric_manager/*.py usr/lib/python3/dist-packages/biometric_manager/
+data/biometric-manager-helper usr/libexec/
+data/*.policy usr/share/polkit-1/actions/
+data/*.svg usr/share/icons/hicolor/scalable/apps/
+data/*.metainfo.xml usr/share/metainfo/
