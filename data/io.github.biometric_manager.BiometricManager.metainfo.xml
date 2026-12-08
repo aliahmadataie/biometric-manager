@@ -20,6 +20,9 @@
   </provides>
   <content_rating type="oars-1.1"/>
   <releases>
+    <release version="1.0.0~rc5" date="2026-12-08" type="development">
+      <description><p>Fixes FaceLock setup retries on a fresh installation and adds a guided step for the face recognition models.</p></description>
+    </release>
     <release version="1.0.0~rc4" date="2026-12-08" type="development">
       <description><p>First public beta.</p></description>
     </release>

@@ -98,7 +98,10 @@ def face_ir_report():
         if (shown.returncode or props.get("ActiveState") != "active" or
                 not re.fullmatch(r"[a-f0-9]{32}", invocation) or not re.fullmatch(r"[1-9][0-9]*", pid)):
             return set()
+        # The startup report is only a few lines at the start of the invocation. Select it by content,
+        # because later enrollment and authentication logs would push it out of any "last N lines".
         result = query("/usr/bin/journalctl", "-b", "--no-pager", "-o", "json", "-n", "100",
+                       "-g", r"commands::daemon.*camera device",
                        "_SYSTEMD_UNIT=" + FACE_UNIT, "_SYSTEMD_INVOCATION_ID=" + invocation, "_PID=" + pid)
         return reported_ir_paths(result.stdout) if result.returncode == 0 else set()
     except (OSError, subprocess.SubprocessError):

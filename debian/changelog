@@ -1,3 +1,36 @@
+biometric-manager (1.0.0~rc5) UNRELEASED; urgency=medium
+
+  * Fix a fresh FaceLock install that could not finish setup: a failed TPM
+    diagnosis was replayed on every retry and reported that FaceLock "is not
+    configured for TPM encryption". Setup now resumes initial configuration,
+    which still requires TPM encryption.
+  * Offer TPM diagnosis only after TPM encryption has been configured.
+  * Fix the face profile count showing 0 after enrolling: FaceLock's enrollment
+    marker is not written by daemon enrollments, and a missing marker was read as
+    zero. The count is now unknown until known, and the profile list verified by
+    each authorized enroll, delete, replace and list is remembered (tied to the
+    current sealed key) and shown on every page, including after a restart.
+  * Fix "Infrared camera: Not confirmed by the daemon": the daemon's startup
+    report was pushed out of the last 100 log lines by enrollment logging, so it
+    is now selected by content.
+  * Discard background results that were started before a newer refresh or screen
+    change, so they cannot overwrite fresh enrollment information.
+  * Record the verified fingerprint count after enrolling or deleting a finger so
+    the Overview does not keep the older count.
+  * Fix setup stopping with "FaceLock is running, but TPM encryption could not
+    be verified" after the models were added: the package starts the daemon with
+    its default configuration, and setup mistook that for a finished install.
+    Initial configuration now runs, and a daemon started before the sealed key
+    was written is restarted and then verified. TPM encryption is still required.
+  * Let FaceLock be removed on stock Ubuntu: the stock gdm-smartcard PAM symlink
+    is set aside for the removal and always restored, even after an interruption.
+  * Add a "Face Recognition Models Required" setup step: status, upstream terms,
+    a file picker, SHA-256 verification in the app and again in the helper, and
+    installation through a new Polkit-gated helper operation. Face setup can be
+    skipped. Models are still never downloaded or bundled.
+
+ -- Ali Ahmad Ataie <hello@ataie.dev>  Tue, 08 Dec 2026 14:38:17 +0430
+
 biometric-manager (1.0.0~rc4) UNRELEASED; urgency=medium
 
   * First public beta.

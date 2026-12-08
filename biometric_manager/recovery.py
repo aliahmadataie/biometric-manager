@@ -71,6 +71,7 @@ class HostSetup:
     package_issue: bool
     daemon_detail: str = ""
     daemon_fix: bool = False
+    tpm_configured: bool = True
 
 
 @dataclass(frozen=True)
@@ -122,6 +123,15 @@ def model_inventory(directory=MODEL_DIR):
     return tuple(results)
 
 
+def tpm_configured():
+    """True only when the installed FaceLock configuration already selects TPM encryption."""
+    try:
+        with Path("/etc/facelock/config.toml").open("rb") as file:
+            return tomllib.load(file).get("encryption", {}).get("method") == "tpm"
+    except (OSError, ValueError):
+        return False
+
+
 def inspect_host():
     installed = frozenset(installed_names())
     busy = helper_running()
@@ -132,11 +142,12 @@ def inspect_host():
         package_issue = True
     models, configured = (), False
     detail, fix = "", False
+    selects_tpm = True
     if "facelock" in installed:
         models = model_inventory()
         try:
             with Path("/etc/facelock/config.toml").open("rb") as file:
-                tpm = tomllib.load(file).get("encryption", {}).get("method") == "tpm"
+                tpm = selects_tpm = tomllib.load(file).get("encryption", {}).get("method") == "tpm"
             if tpm and all(row[1] == "Verified" for row in models):
                 result = subprocess.run(("/usr/bin/systemctl", "show",
                                          "--property=ActiveState,MainPID", FACE_UNIT),
@@ -155,7 +166,7 @@ def inspect_host():
                             detail, fix = problem.detail, problem.fix
         except (OSError, ValueError, OperationError, subprocess.SubprocessError):
             pass
-    return HostSetup(installed, models, configured, busy, package_issue, detail, fix)
+    return HostSetup(installed, models, configured, busy, package_issue, detail, fix, selects_tpm)
 
 
 def reconcile(record, host):
@@ -168,6 +179,9 @@ def reconcile(record, host):
     if "facelock" in host.installed:
         relevant = name in {"install-face", "configure-face"} or any(row[1] == "Partial download"
                                                                       for row in host.models)
+        # Diagnosis and repair only apply after initial configuration selected TPM encryption.
+        # A failed one on a not-yet-configured install must not be replayed in place of setup.
+        relevant = relevant or (name in {"diagnose-tpm", "fix-tpm"} and not host.tpm_configured)
         if relevant:
             name = "" if host.configured else "configure-face"
     elif name == "configure-face":

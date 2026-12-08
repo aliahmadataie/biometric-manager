@@ -90,6 +90,61 @@ class DaemonTests(unittest.TestCase):
             self.assertNotIn("startup failed", result.detail)
             command.assert_not_called()
 
+    def test_diagnosis_before_initial_configuration_explains_instead_of_blaming_tpm(self):
+        cases = {"pending:digest": "has not run yet", "installing": "did not finish",
+                 "configuring:digest": "did not finish", "": "does not use TPM encryption"}
+        for checkpoint, expected in cases.items():
+            with tempfile.TemporaryDirectory() as tmp:
+                marker = Path(tmp) / "setup"
+                if checkpoint:
+                    marker.write_text(checkpoint + "\n")
+                with patch.object(helper, "MARKER", marker), patch.object(helper, "verify_face_version"), \
+                        patch.object(helper, "finish_running_daemon", return_value=False), \
+                        patch.object(helper, "configured_with_tpm", return_value=False), \
+                        patch.object(helper, "daemon_problem") as problem, patch.object(helper, "run") as command, \
+                        patch.object(helper, "write_marker") as write, patch.object(helper, "phase"):
+                    with self.assertRaisesRegex(helper.OperationError, expected) as caught:
+                        helper.diagnose_tpm()
+                    self.assertNotIn("is not configured for TPM", str(caught.exception))
+                    problem.assert_not_called()
+                    command.assert_not_called()
+                    write.assert_not_called()
+                    self.assertEqual(marker.read_text().strip() if checkpoint else "", checkpoint)
+
+    def test_failed_diagnosis_does_not_block_fresh_tpm_configuration(self):
+        camera = SimpleNamespace(supports_ir_setup=True)
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            config, marker = root / "config.toml", root / "setup"
+            config.write_text("[encryption]\n")
+            digest = helper.hashlib.sha256(config.read_bytes()).hexdigest()
+            marker.write_text("pending:" + digest + "\n")
+            written = []
+
+            def record(value):
+                written.append(value)
+                marker.write_text(value + "\n")
+
+            with patch.object(helper, "CONFIG", config), patch.object(helper, "MARKER", marker), \
+                    patch.object(helper, "verify_face_version"), patch.object(helper, "phase"), \
+                    patch.object(helper, "finish_running_daemon", return_value=False), \
+                    patch.object(helper, "configured_with_tpm", return_value=False), \
+                    patch.object(helper, "write_marker", side_effect=record), \
+                    patch.object(helper, "detect", return_value=((), (camera,), True)), \
+                    patch.object(Path, "is_char_device", return_value=True), \
+                    patch.object(helper, "prefetch"), patch.object(helper, "enable_daemon") as enable, \
+                    patch.object(helper, "run") as command:
+                with self.assertRaises(helper.OperationError):
+                    helper.diagnose_tpm()
+                self.assertEqual(marker.read_text().strip(), "pending:" + digest)
+                helper.configure()
+            command.assert_called_once()
+            self.assertEqual(command.call_args.args, helper.SETUP)
+            self.assertEqual(helper.SETUP[helper.SETUP.index("--encryption") + 1], "tpm")
+            self.assertEqual(written[0], "configuring:" + digest)
+            self.assertTrue(written[1].startswith("configured:"))
+            enable.assert_called_once()
+
     def test_post_repair_actions_finish_without_mutating_the_service(self):
         for action in (helper.configure, helper.diagnose_tpm, helper.fix_tpm):
             with tempfile.TemporaryDirectory() as tmp:

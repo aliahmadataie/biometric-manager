@@ -10,8 +10,11 @@
 ## Install or upgrade
 
 ```sh
-sudo apt install ./biometric-manager_1.0.0~rc4_all.deb
+sha256sum -c SHA256SUMS
+sudo apt install ./biometric-manager_1.0.0~rc5_all.deb
 ```
+
+`SHA256SUMS` comes with the `.deb` in the release. Run the check in the folder that holds both files.
 
 Use the same command to upgrade from an earlier build. Close the app first. Installing the package changes no authentication settings and installs no biometric engine.
 

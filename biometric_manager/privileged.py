@@ -1,6 +1,7 @@
 """Fixed operations invoked through the installed Polkit policy."""
 
 from collections import deque
+from contextlib import contextmanager, nullcontext
 from dataclasses import dataclass
 import fcntl
 import grp
@@ -22,7 +23,7 @@ import time
 from .compatibility import detect, target_platform
 from . import apt_archives, broadcom, reinstall
 from . import transfers
-from .face_models import MODEL_DIR, MODELS, prefetch
+from .face_models import MODEL_DIR, MODELS, import_models, prefetch
 from .services import facelock_owner_matches, journal_message
 from .transfers import (DownloadCancelled, Monitor, OperationError, apt_archive_plan,
                         check_cancel, download, file_bytes, output, output_reader, phase, event)
@@ -575,7 +576,7 @@ def verify_daemon():
     if state.get("ActiveState") != "active":
         raise OperationError("The FaceLock service is not active.")
     if not configured_with_tpm():
-        raise OperationError("FaceLock is running, but TPM encryption could not be verified.")
+        raise OperationError("FaceLock is running, but its configuration does not select TPM encryption.")
     if not facelock_owner_matches(state.get("MainPID")):
         raise OperationError("FaceLock is running, but its process does not own the expected system D-Bus name.")
     try:
@@ -616,6 +617,11 @@ def reconcile_healthy_marker():
 
 def finish_running_daemon():
     if unit("ActiveState").get("ActiveState") != "active":
+        return False
+    # The package starts the daemon with its default configuration as soon as models exist. That
+    # unconfigured process is not a finished setup: only a daemon whose configuration selects TPM
+    # encryption can be verified here. Anything else continues to initial configuration or diagnosis.
+    if not configured_with_tpm():
         return False
     try:
         confirm_daemon_start()
@@ -707,8 +713,36 @@ def report_daemon_problem(problem):
     raise OperationError(problem.detail)
 
 
+SETUP_OUTPUTS = ("/etc/facelock/encryption.key.sealed", "/etc/facelock/.setup-complete")
+
+
+def daemon_predates_setup():
+    """True when the running daemon started before initial configuration wrote its key and marker."""
+    properties = unit("ActiveState", "ActiveEnterTimestampMonotonic")
+    if properties.get("ActiveState") != "active":
+        return False
+    try:
+        age = time.monotonic() - int(properties["ActiveEnterTimestampMonotonic"]) / 1_000_000
+    except (KeyError, ValueError):
+        return False
+    written = []
+    for path in SETUP_OUTPUTS:
+        try:
+            written.append(os.lstat(path).st_mtime)
+        except OSError:
+            pass
+    return bool(written) and time.time() - age < max(written) - 1
+
+
 def start_daemon(checkpoint):
     digest = digest_config()
+    if daemon_predates_setup():
+        # A daemon that started with the default configuration has not loaded the sealed key.
+        phase("configuration", "Restarting FaceLock so it loads the new TPM-sealed configuration.")
+        try:
+            run(*SYSTEMCTL, "restart", FACE_UNIT, timeout=120)
+        except (OperationError, subprocess.SubprocessError):
+            pass  # The verification below reports the actual daemon problem.
     phase("verification", "Checking the configured daemon and its system D-Bus endpoint.")
     try:
         verify_daemon()
@@ -846,13 +880,28 @@ def tpm_permission_evidence(properties, info, tss_gid, journal):
                 for line in journal.splitlines()))
 
 
+def not_tpm_reason():
+    """Explain why TPM diagnosis does not apply, without treating setup in progress as a fault."""
+    try:
+        checkpoint = MARKER.read_text().strip()
+    except OSError:
+        checkpoint = ""
+    if checkpoint.startswith("pending:"):
+        return ("FaceLock is installed but initial configuration has not run yet. TPM encryption is "
+                "selected by Configure FaceLock, so there is nothing to diagnose.")
+    if checkpoint == "installing" or checkpoint.startswith("configuring:"):
+        return ("Initial configuration did not finish. Run Configure FaceLock again; it resumes safely "
+                "and keeps TPM encryption required.")
+    return ("This FaceLock configuration does not use TPM encryption. Biometric Manager does not change it.")
+
+
 def diagnose_tpm():
     phase("verification", "Checking the current FaceLock invocation and TPM device permissions.")
     verify_face_version()
     if finish_running_daemon():
         return
     if not configured_with_tpm():
-        raise OperationError("FaceLock is not configured for TPM encryption.")
+        raise OperationError(not_tpm_reason())
     problem = daemon_problem()
     if not problem.fix:
         report_daemon_problem(problem)
@@ -921,6 +970,46 @@ def save_face_settings(changes):
     event("face-result", settings="saved")
 
 
+PAM_DIR = Path("/etc/pam.d")
+PARKED = STATE / "pam-symlinks"
+STOCK_LINKS = {"gdm-smartcard": "/etc/alternatives/gdm-smartcard"}
+
+
+def restore_pam_symlinks():
+    """Put back any stock PAM symlink an interrupted removal left parked."""
+    for name in STOCK_LINKS:
+        parked, link = PARKED / name, PAM_DIR / name
+        if parked.is_symlink():
+            if os.path.lexists(link):
+                raise OperationError(f"{link} exists while the stock link is parked in {PARKED}. Review both.")
+            os.rename(parked, link)
+
+
+@contextmanager
+def stock_pam_symlinks_aside():
+    """FaceLock's removal script refuses to scan /etc/pam.d while Ubuntu's gdm-smartcard symlink is there.
+
+    Move only the exact stock link aside for the removal and always put it back. An interrupted
+    run is repaired by the next helper start.
+    """
+    restore_pam_symlinks()
+    moved = []
+    for name, target in STOCK_LINKS.items():
+        link = PAM_DIR / name
+        if link.is_symlink() and os.readlink(link) == target:
+            STATE.mkdir(mode=0o700, exist_ok=True)
+            info = STATE.lstat()
+            if not stat.S_ISDIR(info.st_mode) or info.st_uid or info.st_mode & 0o077:
+                raise OperationError("The initial setup state directory has unsafe ownership or permissions.")
+            PARKED.mkdir(mode=0o700, exist_ok=True)
+            os.rename(link, PARKED / name)
+            moved.append(name)
+    try:
+        yield tuple(moved)
+    finally:
+        restore_pam_symlinks()
+
+
 def remove_engine(name):
     from . import maintenance
     from .face_management import SERVICES, pam_inventory
@@ -939,7 +1028,8 @@ def remove_engine(name):
     else:
         shared = fingerprint_rule(snapshot()["common-auth"])
     phase("installation", "Removing only the reviewed engine packages. Data is kept.")
-    maintenance.remove(name, APT, run, installed, services, shared)
+    with stock_pam_symlinks_aside() if name == "remove-face" else nullcontext():
+        maintenance.remove(name, APT, run, installed, services, shared)
     remaining = installed_names() & set(maintenance.REMOVAL[name])
     if remaining:
         raise OperationError("The packages are still installed: " + ", ".join(sorted(remaining)))
@@ -954,6 +1044,10 @@ def main():
             from .face_management import dispatch, validated_args
             parameters = validated_args(name, tuple(args))
         elif name == "fingerprint-pam" and len(args) == 1 and args[0] in {"enable", "disable", "rollback"}:
+            parameters = tuple(args)
+        elif name == "import-face-models":
+            if not args or not all(re.fullmatch(r"[a-z0-9_.]{1,40}", a) for a in args):
+                raise OperationError("Unexpected setup arguments.")
             parameters = tuple(args)
         elif args or name == "fingerprint-pam":
             raise OperationError("Unexpected setup arguments.")
@@ -976,6 +1070,10 @@ def main():
                 fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
             except BlockingIOError:
                 raise OperationError("Another Biometric Manager operation is running.") from None
+            try:
+                restore_pam_symlinks()
+            except (OperationError, OSError) as exc:
+                output(f"Warning: {exc}")
             target, architecture = target_platform()
             if not target or architecture not in {"amd64", "arm64"}:
                 raise OperationError("This operation requires Ubuntu 26.04 on a supported architecture.")
@@ -993,6 +1091,11 @@ def main():
                 raise OperationError("The verified FaceLock build requires amd64.")
             elif name == "install-face":
                 install("face", architecture)
+            elif name == "import-face-models":
+                verify_face_version()
+                phase("verification", "Checking the installed FaceLock version and model directory.")
+                import_models(parameters)
+                stage("Verified: the face models match their pinned SHA-256.")
             elif name == "configure-face":
                 configure()
             elif name == "diagnose-tpm":

@@ -4,7 +4,7 @@ Start with **Overview → System health**, then **Diagnostics → Troubleshootin
 
 | Symptom | What to do |
 | --- | --- |
-| Setup was interrupted | Open **Set Up**. Verified downloads are reused. Face models are added by you; see Third-party software. |
+| Setup was interrupted | Open **Set Up**. Verified downloads are reused. Face models are added by you in the **Face Recognition Models Required** step; see Third-party software. |
 | FaceLock daemon will not start, TPM "Permission denied" | **Set Up**, diagnose TPM access, then apply the recommended fix. It adds the `tss` group through one systemd drop-in. |
 | `dpkg` reports an unfinished transaction | Resolve it with your package administrator (usually `sudo dpkg --configure -a`), then retry. The app runs no blanket repair. |
 | Camera busy | Close video applications and retry. |

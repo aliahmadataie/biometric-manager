@@ -12,6 +12,7 @@ from . import pam
 from . import keyring, pam_layout
 from .authorization import pam_request
 from .panel import Panel
+from . import face_profiles
 from .face_management import (SERVICES, checked_config, local_count, pam_inventory,
                               replacement_match, system_state)
 from .services import face_ir_report, facelock_owner_matches
@@ -35,9 +36,9 @@ class FaceDialog(Panel):
     def refresh(self):
         self.screen("Face recognition")
         self.text("Checking the daemon, camera and authentication settings…")
-        Thread(target=self.read_dashboard, daemon=True).start()
+        Thread(target=self.read_dashboard, args=(self.view,), daemon=True).start()
 
-    def read_dashboard(self):
+    def read_dashboard(self, view):
         state, rows, active, ir, problem = {}, {}, set(), set(), ""
         ready = False
         installed = Path("/usr/bin/facelock").is_file()
@@ -52,7 +53,8 @@ class FaceDialog(Panel):
                 problem = str(exc)
         inherited = {name for name in SERVICES if pam.inspect(
             name, module_labels={"pam_facelock.so": "FaceLock"}).state.value == "Configured"}
-        GLib.idle_add(self.dashboard, installed, state, ready, rows, active, inherited, ir, local_count(), problem)
+        GLib.idle_add(self.deliver, view, self.dashboard, installed, state, ready, rows, active, inherited, ir,
+                      local_count(), problem)
 
     def dashboard(self, installed, state, ready, rows, active, inherited, ir, count, problem):
         self.screen("Face recognition")
@@ -71,8 +73,12 @@ class FaceDialog(Panel):
                    "ok" if ir else "unknown")
         self.entry("TPM and anti-spoofing protection", problem or "Configured",
                    "warning" if problem else "ok")
-        self.entry("Enrolled faces", str(count) if count is not None else "Unknown",
-                   "ok" if count else "unknown" if count is None else "warning")
+        if count is None:
+            self.entry("Enrolled faces", "Unknown. It is not zero until FaceLock reports so. Load reads your "
+                       "profiles after authorization.", "unknown", "Load", lambda: self.run("face-list"),
+                       ready and helper)
+        else:
+            self.entry("Enrolled faces", str(count), "ok" if count else "warning")
         if not ready:
             self.entry("Start the daemon to manage faces", "", "warning", "Start",
                        lambda: self.daemon_review("start"), helper)
@@ -264,6 +270,9 @@ class FaceDialog(Panel):
     def finished(self, operation, code, result, detail, token=None):
         pam_request.release(token)
         self.set_can_close(True)
+        if result and isinstance(result.get("profiles"), list):
+            # The daemon just verified this list. Remember it before any page refreshes.
+            face_profiles.save(len(result["profiles"]))
         self.changed()
         if code or result is None:
             self.profiles = result.get("profiles") if result else None

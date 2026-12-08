@@ -1,16 +1,19 @@
 """Native graphical setup, with all host work off the GTK thread."""
 
 import json
+import os
 import subprocess
 import time
 from threading import Event, Thread
 
-from gi.repository import Adw, GLib, Gtk
+from gi.repository import Adw, GLib, Gtk, Pango
 
 from .compatibility import detect, target_platform
 from .model import State
 from .services import bus_findings
-from .recovery import SetupJournal, SetupRecord, inspect_host, recent_apt_log, reconcile
+from . import model_import
+from .recovery import (SetupJournal, SetupRecord, inspect_host, model_inventory, recent_apt_log, reconcile,
+                       tpm_configured)
 from .transfers import PREFIX
 from .reinstall import has_enrollment_data
 from .setup_plan import (HELPER, Flow, Stage, broadcom_plan, build_plan, face_present, installed_names,
@@ -61,6 +64,11 @@ class SetupWizard(Adw.Dialog):
         self.journal = SetupJournal()
         self.record = self.journal.load()
         self.last_save = 0.0
+        self.models_required = False
+        self.model_choice = {}
+        self.model_notice = ""
+        self.model_inventory = ()
+        self.model_view = None
         toolbar = Adw.ToolbarView()
         toolbar.add_top_bar(Adw.HeaderBar())
         self.overlay = Adw.ToastOverlay()
@@ -229,9 +237,10 @@ class SetupWizard(Adw.Dialog):
             self.paragraph("Initial configuration is available for an unchanged, fresh wizard installation.")
             button = self.button("Configure FaceLock", self.configure_review)
             button.set_sensitive(packaged_helper())
-            button = self.button("Diagnose FaceLock TPM access", lambda: self.review(
-                "diagnose-tpm", "Read the current daemon invocation and check /dev/tpmrm0 permissions."))
-            button.set_sensitive(packaged_helper())
+            if tpm_configured():
+                button = self.button("Diagnose FaceLock TPM access", lambda: self.review(
+                    "diagnose-tpm", "Read the current daemon invocation and check /dev/tpmrm0 permissions."))
+                button.set_sensitive(packaged_helper())
         self.button("Detect hardware again", self.scan)
 
     def configure_review(self):
@@ -239,9 +248,182 @@ class SetupWizard(Adw.Dialog):
             self.review("configure-face", "Enable and start the FaceLock daemon with the retained configuration, "
                         "profiles and TPM key.")
             return
-        self.review("configure-face", "Verify the face models you added, select TPM encryption, and enable and start the "
-                    "FaceLock daemon. Models are not downloaded: see docs/THIRD_PARTY.md. This requires an "
-                    "IR candidate and TPM 2.0.")
+        self.check_models(self.after_model_check)
+
+    def after_model_check(self, inventory):
+        if all(row[1] == "Verified" for row in inventory):
+            self.review_configuration()
+        else:
+            self.models_screen(inventory)
+
+    def review_configuration(self):
+        self.review("configure-face", "Verify the installed face models, select TPM encryption, and enable and start "
+                    "the FaceLock daemon. This requires an IR candidate and TPM 2.0.")
+
+    def check_models(self, then):
+        self.show("Checking face models", "Verifying any installed model files.")
+        self.body.append(Adw.Spinner())
+
+        def work():
+            try:
+                inventory = model_inventory()
+            except Exception as exc:
+                GLib.idle_add(self.scan_failed, str(exc))
+                return
+            GLib.idle_add(then, inventory)
+
+        Thread(target=work, daemon=True).start()
+
+    def models_screen(self, inventory):
+        self.model_inventory = inventory
+        self.model_view = view = object()
+        self.show("Face Recognition Models Required",
+                  "FaceLock needs two recognition model files before it can be configured. Add them here; "
+                  "they are installed into FaceLock's model directory after administrator authorization.")
+        if self.model_notice:
+            self.paragraph(self.model_notice)
+            self.model_notice = ""
+        self.paragraph(model_import.LICENSE_TEXT)
+        for label, url in model_import.LINKS:
+            self.body.append(Gtk.LinkButton(uri=url, label=label, halign=Gtk.Align.START))
+        status = {name: state for name, state, _, _ in inventory}
+        names = {filename: name for name, filename, _, _ in model_import.MODELS}
+        for filename in model_import.FILES:
+            self.model_row(filename, status.get(names[filename], "Unknown"))
+        selected = [(f, c[0]) for f in model_import.FILES
+                    if status.get(names[f]) != "Verified" and (c := self.model_choice.get(f)) and c[1]]
+        installed = all(row[1] == "Verified" for row in inventory)
+        self.button("Install selected models", lambda: self.start_import(selected),
+                    primary=bool(selected)).set_sensitive(bool(selected) and packaged_helper())
+        self.button("Continue Setup", self.review_configuration, primary=installed).set_sensitive(installed)
+        self.paragraph("Face setup is optional. You can skip it and use fingerprint authentication.")
+        self.button("Skip face setup", self.skip_face)
+        self.button("Back to setup", self.scan)
+
+    def model_row(self, filename, state):
+        size, digest = model_import.EXPECTED[filename]
+        title = Gtk.Label(label=filename, xalign=0, selectable=True)
+        title.add_css_class("heading")
+        self.body.append(title)
+        self.paragraph(model_import.DESCRIPTIONS[filename] + f" ({byte_text(size)})")
+        choice = self.model_choice.get(filename)
+        if state == "Verified":
+            text = "Installed · SHA-256 verified"
+        elif choice and choice[1] is None:
+            text = f"Checking {os.path.basename(choice[0])}…"
+        elif choice and choice[1]:
+            text = f"Ready to install · {os.path.basename(choice[0])} · {choice[2]}"
+        elif choice:
+            text = f"Selected file rejected · {os.path.basename(choice[0])} · {choice[2]}"
+        else:
+            text = {"Missing": "Missing", "Partial download": "Missing · an incomplete file will be replaced",
+                    "Unverified file": "Present but does not match the expected file · choose the correct file to replace it",
+                    }.get(state, "Status unknown")
+        self.paragraph("Status · " + text)
+        sha = Gtk.Label(label="Expected SHA-256 · " + digest, xalign=0, wrap=True, selectable=True,
+                        wrap_mode=Pango.WrapMode.CHAR)
+        sha.add_css_class("monospace")
+        sha.add_css_class("dim-label")
+        self.body.append(sha)
+        if state != "Verified":
+            self.button("Choose a different file…" if choice else "Choose file…",
+                        lambda f=filename: self.choose_model(f))
+
+    def choose_model(self, filename):
+        chooser = Gtk.FileDialog(title="Choose " + filename)
+        chooser.open(self.get_root(), None, lambda c, r: self.model_chosen(filename, c, r))
+
+    def model_chosen(self, filename, chooser, result):
+        try:
+            path = chooser.open_finish(result).get_path()
+        except GLib.Error:
+            return
+        if not path:
+            self.model_choice[filename] = ("(unavailable)", False, "Choose a file stored on this computer.")
+            return self.models_screen(self.model_inventory)
+        self.model_choice[filename] = (path, None, "")
+        self.models_screen(self.model_inventory)
+        view = self.model_view
+
+        def work():
+            ok, message = model_import.check_candidate(path, filename)
+            GLib.idle_add(self.model_checked, view, filename, path, ok, message)
+
+        Thread(target=work, daemon=True).start()
+
+    def model_checked(self, view, filename, path, ok, message):
+        if self.model_choice.get(filename, (None,))[0] != path:
+            return
+        self.model_choice[filename] = (path, ok, message)
+        if self.model_view is view:
+            self.models_screen(self.model_inventory)
+
+    def start_import(self, selected):
+        self.set_can_close(False)
+        self.log_lines = []
+        self.import_cancel = Event()
+        self.show("Installing face models", "Approve the desktop authorization prompt to continue. "
+                  "The helper checks each file's size and SHA-256 again before installing it.")
+        self.import_status = self.paragraph("Waiting for authorization…")
+        self.import_bar = Gtk.ProgressBar(show_text=True)
+        self.body.append(self.import_bar)
+        self.button("Cancel", lambda: self.import_cancel.set())
+        self.add_log()
+        Thread(target=self.import_worker, args=(selected, self.import_cancel), daemon=True).start()
+
+    def import_worker(self, selected, cancel):
+        def progress(sent, total):
+            GLib.idle_add(self.import_progress, sent, total)
+
+        try:
+            code = model_import.run_import(selected, lambda line: GLib.idle_add(self.import_output, line),
+                                           cancel, progress)
+        except OSError as exc:
+            GLib.idle_add(self.import_output, str(exc))
+            code = 1
+        GLib.idle_add(self.import_finished, code, cancel.is_set())
+
+    def import_progress(self, sent, total):
+        self.import_bar.set_fraction(sent / total)
+        self.import_bar.set_text(f"{byte_text(sent)} of {byte_text(total)}")
+
+    def import_output(self, line):
+        detail = model_import.stage_detail(line)
+        if detail:
+            self.import_status.set_text(detail)
+        elif line.startswith(PREFIX):
+            return
+        else:
+            self.log_lines.append(line[:4000])
+            buffer = self.log_view.get_buffer()
+            buffer.insert(buffer.get_end_iter(), line[:4000] + "\n")
+
+    def import_finished(self, code, cancelled):
+        self.set_can_close(True)
+        if code == 0:
+            self.model_notice = "The selected models were installed and verified."
+        elif code in {126, 127}:
+            self.model_notice = ("Administrator authorization was not granted. No model was installed." if code == 126
+                                 else "Administrator authorization was denied. No model was installed.")
+        elif cancelled:
+            self.model_notice = "Installation was cancelled. A model is installed only after it fully verifies."
+        else:
+            last = next((line for line in reversed(self.log_lines) if line.strip()), "")
+            self.model_notice = "The models were not installed. " + last
+        self.check_models(self.models_screen)
+
+    def skip_face(self):
+        self.record = SetupRecord("configure-face", "Face setup skipped", "complete", self.record.logs)
+        self.save_record()
+        self.show("Face setup skipped", "FaceLock stays installed but unconfigured, and face sign-in is not set up. "
+                  "Your password and fingerprint sign-in are unchanged. You can add the models and finish "
+                  "face setup later from Setup.")
+        self.button("Continue with fingerprint setup", self.fingerprint_only, primary=True)
+        self.button("Back to face models", self.configure_review)
+
+    def fingerprint_only(self):
+        self.engine = "fingerprint"
+        self.scan(False)
 
     def review(self, operation, details):
         self.flow.review(operation)
@@ -255,6 +437,7 @@ class SetupWizard(Adw.Dialog):
     def start(self):
         self.flow.start()
         self.daemon_failure = None
+        self.models_required = False
         self.daemon_healthy = False
         previous = self.record
         continuing_face = previous.operation == "install-face" and self.flow.operation == "configure-face"
@@ -394,6 +577,9 @@ class SetupWizard(Adw.Dialog):
                 if data["kind"] == "daemon-healthy":
                     self.daemon_healthy = True
                     return
+                if data["kind"] == "models-required":
+                    self.models_required = True
+                    return
                 if data["kind"] == "daemon-problem":
                     self.daemon_failure = (data["detail"], data["recommended"])
                     self.log(data["detail"])
@@ -429,11 +615,17 @@ class SetupWizard(Adw.Dialog):
         self.save_record()
         self.set_can_close(True)
         self.on_changed()
+        if code and self.models_required and not self.daemon_failure:
+            self.model_notice = "Setup stopped because the face recognition models are not installed yet."
+            self.check_models(self.models_screen)
+            return
         if code and self.daemon_failure:
             detail, recommended = self.daemon_failure
             self.show("FaceLock daemon recovery", detail)
             if recommended:
                 self.button("Apply Recommended Fix", self.review_tpm_fix, primary=True)
+            if self.flow.operation == "configure-face":
+                self.button("Retry", lambda: self.review(self.flow.operation, self.plan_text))
             self.button("Check Again", self.scan)
         elif code:
             title = {2: "Download cancelled", 126: "Authorization cancelled", 127: "Authorization denied"}.get(code, "Operation stopped")
@@ -446,7 +638,7 @@ class SetupWizard(Adw.Dialog):
             if self.log_lines and code not in {126, 127}:
                 self.paragraph(self.log_lines[-1])
             self.button("Retry", lambda: self.review(self.flow.operation, self.plan_text), primary=True)
-            if self.flow.operation == "configure-face":
+            if self.flow.operation == "configure-face" and tpm_configured():
                 self.button("Diagnose FaceLock TPM access", lambda: self.review(
                     "diagnose-tpm", "Read the current daemon invocation and check /dev/tpmrm0 permissions."))
         elif self.flow.stage == Stage.CONFIGURATION:

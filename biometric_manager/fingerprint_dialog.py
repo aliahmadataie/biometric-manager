@@ -31,9 +31,9 @@ class FingerprintDialog(Panel):
     def refresh(self, activate=False):
         self.screen("Fingerprint")
         self.text("Checking the reader and PAM configuration…")
-        Thread(target=self.scan, args=(activate,), daemon=True).start()
+        Thread(target=self.scan, args=(activate, self.view), daemon=True).start()
 
-    def scan(self, activate):
+    def scan(self, activate, view):
         hardware, inventory, error = (), (), ""
         try:
             hardware = classify_readers(usb_devices(Path("/sys/bus/usb/devices")), broadcom.PLUGIN.is_file())
@@ -52,7 +52,7 @@ class FingerprintDialog(Panel):
         drivers = packages(("fprintd", "libfprint-2-tod1", broadcom.PACKAGE))
         profile = pam.inspect("common-auth", module_labels={"pam_fprintd.so": "Fingerprint"})
         gdm = pam.inspect("gdm-fingerprint", module_labels={"pam_fprintd.so": "Fingerprint"})
-        GLib.idle_add(self.dashboard, hardware, inventory, bus, drivers, profile, error, gdm)
+        GLib.idle_add(self.deliver, view, self.dashboard, hardware, inventory, bus, drivers, profile, error, gdm)
 
     def dashboard(self, hardware, inventory, bus, drivers, profile, error, gdm=None):
         self.screen("Fingerprint")
@@ -193,6 +193,9 @@ class FingerprintDialog(Panel):
     def finished(self, message, reader, old, operation, finger, token=None):
         pam_request.release(token)
         self.set_can_close(True)
+        if reader and operation in {"Enroll", "delete", "clear"}:
+            # fprintd just reported the registered fingers. Record them before the overview refreshes.
+            reader_status.update(reader)
         self.changed()
         self.screen("Fingerprint result")
         self.text(message)

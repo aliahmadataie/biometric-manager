@@ -51,6 +51,7 @@ class Panel(Adw.Bin):
         super().__init__()
         self.busy = False
         self.loaded = False
+        self.view = 0
         self.section_group = None
         outer = Gtk.Box(orientation=Gtk.Orientation.VERTICAL)
         self.holder = Adw.Bin()
@@ -85,10 +86,17 @@ class Panel(Adw.Bin):
         if focus and focus.is_ancestor(self.scroll):
             root.set_focus(None)
         self.loaded, self.on_dashboard, self.section_group = True, False, None
+        self.view += 1
         self.body = column(12)
         self.holder.set_child(self.body)
         self.scroll.get_vadjustment().set_value(0)
         self.text(title).add_css_class("title-2")
+
+    def deliver(self, view, callback, *args):
+        """Show a background result only if nothing replaced the screen that asked for it."""
+        if view == self.view:
+            callback(*args)
+        return GLib.SOURCE_REMOVE
 
     def text(self, value):
         label = Gtk.Label(label=value, xalign=0, wrap=True, selectable=True)

@@ -27,15 +27,15 @@ class AuthPanel(Panel):
     def refresh(self):
         self.screen("Authentication")
         self.text("Reading the effective PAM configuration…")
-        Thread(target=self.read, daemon=True).start()
+        Thread(target=self.read, args=(self.view,), daemon=True).start()
 
-    def read(self):
+    def read(self, view):
         effective = {name: pam_state(name, "pam_facelock.so") for name in SERVICES}
         try:
             direct = pam_inventory()[1]
         except Exception:
             direct = None
-        GLib.idle_add(self.dashboard, pam_state("common-auth", "pam_unix.so"),
+        GLib.idle_add(self.deliver, view, self.dashboard, pam_state("common-auth", "pam_unix.so"),
                       pam_state("common-auth", "pam_fprintd.so"),
                       pam_state("gdm-fingerprint", "pam_fprintd.so"), effective, direct, keyring.locked())
 

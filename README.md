@@ -2,14 +2,14 @@
 
 A GTK 4 and Libadwaita app for setting up and managing face recognition ([FaceLock](https://github.com/tyvsmith/facelock)) and fingerprint sign-in ([fprintd](https://fprint.freedesktop.org/)) on Ubuntu 26.04 with GNOME.
 
-**Status: public beta (1.0.0~rc4).** It changes how you sign in. Keep your password and a recovery route, and note that it has not had an independent security review.
+**Status: public beta (1.0.0~rc5).** It changes how you sign in. Keep your password and a recovery route, and note that it has not had an independent security review.
 
 ![Overview page](docs/screenshots/overview-light.png)
 
 ## Features
 
 - **Overview** of face recognition, fingerprint, TPM protection and password sign-in.
-- **Guided setup** of FaceLock and fingerprint support, with verified downloads and recovery from interrupted steps.
+- **Guided setup** of FaceLock and fingerprint support, with verified downloads and recovery from interrupted steps. A **Face Recognition Models Required** step imports the face models you supply through a file picker and verifies them.
 - **Face management:** enroll, test, replace and delete profiles; control the daemon; edit a limited set of settings with automatic rollback.
 - **Fingerprint management:** check the reader, enroll, test and delete your own fingers.
 - **Authentication control** per service, showing the effective PAM and login keyring state.
@@ -35,12 +35,14 @@ sudo apt install git dpkg-dev python3-gi gir1.2-gtk-4.0 gir1.2-adw-1
 git clone https://github.com/aliahmadataie/biometric-manager.git
 cd biometric-manager
 scripts/build-deb.sh
-sudo apt install ./dist/biometric-manager_1.0.0~rc4_all.deb
+sudo apt install ./dist/biometric-manager_1.0.0~rc5_all.deb
 ```
 
 Open **Biometric Manager** from the app grid and choose **Set Up**. Setup never turns authentication on; you enable it afterwards. Keep a root terminal (`sudo -i`) open while you first test it.
 
-**Face recognition needs two model files that you add yourself.** The app does not download them, and their license limits their use. Read [Third-party software](docs/THIRD_PARTY.md) first.
+A release also provides the `.deb` and a `SHA256SUMS` file. Check the download with `sha256sum -c SHA256SUMS` before installing it.
+
+**Face recognition needs two model files that you add yourself.** The app does not download them, and their license limits their use. Read [Third-party software](docs/THIRD_PARTY.md) first. In the setup wizard, the **Face Recognition Models Required** step shows each file's status and the upstream terms. Choose each file with the file picker. The app checks its size and SHA-256, then the privileged helper checks them again and installs the file after you authorize. **Continue Setup** unlocks when both models are verified, and you can skip face setup to use fingerprints. Choosing a file does not grant you a license to the model.
 
 See [Installation](docs/INSTALL.md) for upgrading and removal.
 
@@ -80,7 +82,7 @@ See the full [list](docs/KNOWN_LIMITATIONS.md) and [troubleshooting](docs/TROUBL
 scripts/build-deb.sh && scripts/test-package.sh        # build and test the package
 ```
 
-See [Contributing](CONTRIBUTING.md), [release notes](docs/RELEASE_NOTES.md) and the [changelog](debian/changelog).
+See [Contributing](CONTRIBUTING.md), [release notes](docs/RELEASE_NOTES.md) and the [changelog](CHANGELOG.md).
 
 ## License
 

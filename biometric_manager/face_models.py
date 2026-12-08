@@ -7,7 +7,7 @@ import stat
 import shutil
 
 from .transfers import (DownloadFailed, Monitor, OperationError, Transfer, check_cancel,
-                        download, phase)
+                        download, event, phase)
 
 ASSETS = "https://github.com/tyvsmith/facelock/releases/download/assets/"
 MODEL_DIR = Path("/var/lib/facelock/models")
@@ -37,11 +37,65 @@ def matches(path, size, digest):
         return info.st_size == size and hashlib.file_digest(file, "sha256").hexdigest() == digest
 
 
-def prefetch(env, directory=MODEL_DIR):
+def check_model_directory(directory):
     for path in (directory.parent, directory):
         info = path.lstat()
         if not stat.S_ISDIR(info.st_mode) or info.st_uid != 0 or info.st_mode & 0o022:
             raise OperationError("FaceLock model directory ownership or permissions are unsafe.")
+
+
+def import_models(filenames, directory=MODEL_DIR, source=0):
+    """Install user-supplied model files received on `source`, one after another.
+
+    No path crosses the privilege boundary: each file is exactly its pinned size on the
+    input stream, written to a private partial file and published only if its SHA-256 matches.
+    """
+    known = {filename: (size, digest) for _, filename, size, digest in MODELS}
+    if not 0 < len(filenames) <= len(known) or len(set(filenames)) != len(filenames) or not set(filenames) <= set(known):
+        raise OperationError("Only the two reviewed FaceLock model files can be imported.")
+    check_model_directory(directory)
+    for filename in filenames:
+        size, digest = known[filename]
+        partial = directory / (".biometric-manager-" + filename + ".import")
+        try:
+            info = partial.lstat()
+        except FileNotFoundError:
+            pass
+        else:
+            if not stat.S_ISREG(info.st_mode) or info.st_uid != 0:
+                raise OperationError("A leftover model import file has unsafe ownership or type.")
+            partial.unlink()
+        phase("verification", f"Receiving {filename} and checking its size and SHA-256.")
+        fd = os.open(partial, os.O_WRONLY | os.O_CREAT | os.O_EXCL | os.O_NOFOLLOW, 0o600)
+        try:
+            with os.fdopen(fd, "wb") as file:
+                hasher, remaining = hashlib.sha256(), size
+                while remaining:
+                    chunk = os.read(source, min(remaining, 1024 * 1024))
+                    if not chunk:
+                        raise OperationError(f"The transfer of {filename} ended early. Nothing was installed.")
+                    hasher.update(chunk)
+                    file.write(chunk)
+                    remaining -= len(chunk)
+                if hasher.hexdigest() != digest:
+                    raise OperationError(f"{filename} does not match the expected SHA-256. Nothing was installed.")
+                file.flush()
+                os.fchmod(file.fileno(), 0o644)
+                os.fsync(file.fileno())
+            os.replace(partial, directory / filename)
+        except BaseException:
+            partial.unlink(missing_ok=True)
+            raise
+        directory_fd = os.open(directory, os.O_RDONLY | os.O_DIRECTORY)
+        try:
+            os.fsync(directory_fd)
+        finally:
+            os.close(directory_fd)
+        phase("installation", f"Installed {filename}.")
+
+
+def prefetch(env, directory=MODEL_DIR):
+    check_model_directory(directory)
     files = tuple(Transfer(name, total, ()) for name, _, total, _ in MODELS)
     monitor = Monitor(files)
     phase("verification", "Checking existing FaceLock model checksums.")
@@ -52,6 +106,7 @@ def prefetch(env, directory=MODEL_DIR):
         else:
             pending.append((item, filename, size, digest))
     if pending and not AUTOMATIC_DOWNLOAD:
+        event("models-required", missing=[filename for _, filename, _, _ in pending])
         raise OperationError(NOT_SUPPLIED + ", ".join(filename for _, filename, _, _ in pending))
     for item, filename, size, digest in pending:
         check_cancel()

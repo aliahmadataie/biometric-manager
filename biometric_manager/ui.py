@@ -48,6 +48,7 @@ class Window(Adw.ApplicationWindow):
         super().__init__(application=application, title="Biometric Manager",
                          default_width=1040, default_height=730)
         self.set_size_request(400, 360)
+        self.refresh_again = False
         self.stack = Adw.ViewStack()
         self.split = Adw.OverlaySplitView(max_sidebar_width=250, min_sidebar_width=220)
         self.toasts = Adw.ToastOverlay(child=self.split)
@@ -233,14 +234,20 @@ class Window(Adw.ApplicationWindow):
 
     def refresh(self, *_args):
         if not self.refresh_action.get_enabled():
-            return
+            # A collection started before this change is still running. Its result may predate the
+            # change, so it is discarded and collected again.
+            self.refresh_again = True
+        else:
+            self.start_collect()
+        visible = self.panels.get(self.stack.get_visible_child_name())
+        if visible and visible.on_dashboard and not visible.busy:
+            visible.refresh()
+
+    def start_collect(self):
         self.refresh_action.set_enabled(False)
         self.spinner.set_visible(True)
         self.error.set_revealed(False)
         Thread(target=self.collect_in_background, daemon=True).start()
-        visible = self.panels.get(self.stack.get_visible_child_name())
-        if visible and visible.on_dashboard and not visible.busy:
-            visible.refresh()
 
     def collect_in_background(self):
         try:
@@ -252,6 +259,10 @@ class Window(Adw.ApplicationWindow):
         GLib.idle_add(self.render_snapshot, snapshot)
 
     def render_snapshot(self, snapshot):
+        if self.refresh_again:
+            self.refresh_again = False
+            self.start_collect()
+            return GLib.SOURCE_REMOVE
         self.spinner.set_visible(False)
         self.refresh_action.set_enabled(True)
         if snapshot is None:

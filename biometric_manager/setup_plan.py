@@ -13,7 +13,7 @@ FACE_UNIT = "facelock-daemon.service"
 # Recheck the shipped setup CLI and opt-in profile before accepting a new release.
 FACE_VERSION = "0.3.0-1~ubuntu26.04.1"
 MANAGEMENT_OPERATIONS = frozenset({"face-list", "face-enroll", "face-delete", "face-clear", "face-test", "face-pam", "face-daemon", "face-settings"})
-OPERATIONS = MANAGEMENT_OPERATIONS | frozenset({"remove-face", "remove-fingerprint", "install-fingerprint","install-broadcom", "fingerprint-pam", "install-face", "configure-face", "diagnose-tpm", "fix-tpm"})
+OPERATIONS = MANAGEMENT_OPERATIONS | frozenset({"remove-face", "remove-fingerprint", "install-fingerprint","install-broadcom", "fingerprint-pam", "install-face", "configure-face", "import-face-models", "diagnose-tpm", "fix-tpm"})
 
 
 @dataclass(frozen=True)

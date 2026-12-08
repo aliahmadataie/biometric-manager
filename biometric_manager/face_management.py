@@ -15,7 +15,7 @@ import tomllib
 
 from gi.repository import Gio, GLib
 
-from . import face_settings, pam, pam_layout
+from . import face_profiles, face_settings, pam, pam_layout
 from .model import State
 from .services import FACE_BUS, bus_call, facelock_owner_matches, query
 from .transfers import DownloadCancelled, OperationError, event
@@ -32,15 +32,8 @@ def replacement_match(verified, model_id):
 
 
 def local_count():
-    user = pwd.getpwuid(os.getuid()).pw_name
-    try:
-        data = json.loads((Path("/var/lib/facelock/enrolled") / user).read_text())
-        count = data["models"]
-        return count if type(count) is int and count >= 0 else None
-    except FileNotFoundError:
-        return 0
-    except (OSError, ValueError, KeyError):
-        return None
+    """Profile count for this user, or None when it cannot be known. A missing marker is not zero."""
+    return face_profiles.count()
 
 
 def validated_args(operation, args):

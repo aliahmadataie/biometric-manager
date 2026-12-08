@@ -20,9 +20,24 @@ def store():
 
 def save(readers, path=None, now=None):
     """Record a completed, explicit reader check. Never call this for passive probes."""
+    write([(r.name, len(r.fingers)) for r in readers], path, now)
+
+
+def update(reader, path=None, now=None):
+    """Record the verified result of an enrollment or deletion, keeping other readers' last results."""
+    current = load(path)
+    rows = [(name, count) for name, count in current["readers"]] if current else []
+    entry = (reader.name[:120], len(reader.fingers))
+    rows = [entry if name == entry[0] else (name, count) for name, count in rows]
+    if entry not in rows:
+        rows.append(entry)
+    write(rows, path, now)
+
+
+def write(rows, path=None, now=None):
     path = path or store()
     data = {"time": (now or datetime.now()).isoformat(timespec="minutes"),
-            "readers": [{"name": r.name[:120], "fingers": len(r.fingers)} for r in readers]}
+            "readers": [{"name": name[:120], "fingers": count} for name, count in rows]}
     try:
         path.parent.mkdir(mode=0o700, parents=True, exist_ok=True)
         with tempfile.NamedTemporaryFile(mode="w", dir=path.parent, delete=False) as file:

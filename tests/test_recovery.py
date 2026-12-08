@@ -40,6 +40,17 @@ class RecoveryTests(unittest.TestCase):
             self.assertEqual(journal.load().logs, failed.logs)
             self.assertIsNone(reconcile(record, healthy))
 
+    def test_stale_tpm_diagnosis_on_fresh_install_resumes_configuration(self):
+        fresh = HostSetup(frozenset({"facelock"}), (), False, False, False, tpm_configured=False)
+        for operation in ("diagnose-tpm", "fix-tpm"):
+            for status in ("failed", "running", "paused"):
+                recovered = reconcile(SetupRecord(operation, "Verification", status), fresh)
+                self.assertEqual(recovered.operation, "configure-face", (operation, status))
+        # An install that already selected TPM keeps its diagnosis checkpoint.
+        configured = HostSetup(frozenset({"facelock"}), (), False, False, False, tpm_configured=True)
+        self.assertEqual(reconcile(SetupRecord("diagnose-tpm", "Verification", "failed"), configured).operation,
+                         "diagnose-tpm")
+
     def test_legacy_download_and_external_package_state(self):
         models = (("arcface_r50", "Partial download", 123, 456),)
         self.assertEqual(reconcile(SetupRecord(), host(["facelock"], models)).operation, "configure-face")
